@@ -1,9 +1,10 @@
 name: PrimeWorldCombat
-version: 1.0.0
+version: 1.1.0
 main: ua.primeworld.combat.PrimeWorldCombat
 api-version: 1.16
 author: PRIMEWORLD
-description: Combat tag system for PRIMEWORLD
+description: Combat tag system and PvP sidebar placeholders for PRIMEWORLD
+softdepend: [PlaceholderAPI]
 commands:
   pwcombat:
     description: PrimeWorldCombat administration
