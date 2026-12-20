@@ -1,8 +1,10 @@
 package ua.primeworld.combat;
 
+import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
@@ -29,6 +31,7 @@ import java.util.*;
 public final class PrimeWorldCombat extends JavaPlugin implements Listener {
     private final Map<UUID, Long> combatUntil = new HashMap<UUID, Long>();
     private final Map<UUID, BossBar> bars = new HashMap<UUID, BossBar>();
+    private final Map<UUID, LinkedHashMap<UUID, Long>> opponents = new HashMap<UUID, LinkedHashMap<UUID, Long>>();
     private final Set<String> allowedCommands = new HashSet<String>();
     private int durationSeconds;
 
@@ -36,13 +39,19 @@ public final class PrimeWorldCombat extends JavaPlugin implements Listener {
         saveDefaultConfig();
         loadSettings();
         Bukkit.getPluginManager().registerEvents(this, this);
+        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
+            new CombatExpansion().register();
+            getLogger().info("PlaceholderAPI placeholders registered.");
+        } else {
+            getLogger().warning("PlaceholderAPI not found; PvP sidebar placeholders are unavailable.");
+        }
         new BukkitRunnable() { @Override public void run() { updateCombatBars(); } }.runTaskTimer(this, 0L, 5L);
         getLogger().info("PrimeWorldCombat enabled.");
     }
 
     @Override public void onDisable() {
         for (BossBar bar : bars.values()) bar.removeAll();
-        bars.clear(); combatUntil.clear();
+        bars.clear(); combatUntil.clear(); opponents.clear();
     }
 
     private void loadSettings() {
@@ -67,7 +76,19 @@ public final class PrimeWorldCombat extends JavaPlugin implements Listener {
         Player attacker = getAttackingPlayer(event.getDamager());
         Player victim = (Player) event.getEntity();
         if (attacker == null || attacker.equals(victim)) return;
-        tag(attacker); tag(victim);
+        tag(attacker);
+        tag(victim);
+        addOpponent(attacker, victim);
+        addOpponent(victim, attacker);
+    }
+
+    private void addOpponent(Player player, Player opponent) {
+        LinkedHashMap<UUID, Long> list = opponents.get(player.getUniqueId());
+        if (list == null) {
+            list = new LinkedHashMap<UUID, Long>();
+            opponents.put(player.getUniqueId(), list);
+        }
+        list.put(opponent.getUniqueId(), System.currentTimeMillis() + durationSeconds * 1000L);
     }
 
     private Player getAttackingPlayer(Entity entity) {
@@ -101,11 +122,18 @@ public final class PrimeWorldCombat extends JavaPlugin implements Listener {
             if (until == null || player == null || now >= until) {
                 clearCombat(id);
                 if (player != null && until != null && now >= until)
-                    player.sendMessage(color(getConfig().getString("messages.expired", "&aCombat ended.")));
+                    player.sendMessage(color(getConfig().getString("messages.expired", "&aВи вийшли з бою.")));
             } else {
                 BossBar bar = bars.get(id);
                 if (bar != null) updateBar(bar, until);
             }
+        }
+        for (UUID id : new HashSet<UUID>(opponents.keySet())) {
+            LinkedHashMap<UUID, Long> list = opponents.get(id);
+            if (list == null) continue;
+            Iterator<Map.Entry<UUID, Long>> it = list.entrySet().iterator();
+            while (it.hasNext()) if (it.next().getValue() <= now) it.remove();
+            if (list.isEmpty()) opponents.remove(id);
         }
     }
 
@@ -119,6 +147,7 @@ public final class PrimeWorldCombat extends JavaPlugin implements Listener {
 
     private void clearCombat(UUID id) {
         combatUntil.remove(id);
+        opponents.remove(id);
         BossBar bar = bars.remove(id);
         if (bar != null) bar.removeAll();
     }
@@ -126,6 +155,39 @@ public final class PrimeWorldCombat extends JavaPlugin implements Listener {
     private boolean isInCombat(Player player) {
         Long until = combatUntil.get(player.getUniqueId());
         return until != null && until > System.currentTimeMillis();
+    }
+
+    private String placeholder(Player player, String params) {
+        if (params.equalsIgnoreCase("active")) return isInCombat(player) ? "1" : "0";
+        LinkedHashMap<UUID, Long> list = opponents.get(player.getUniqueId());
+        if (params.equalsIgnoreCase("count")) return String.valueOf(list == null ? 0 : Math.min(5, list.size()));
+        if (list == null) return "";
+        List<Map.Entry<UUID, Long>> entries = new ArrayList<Map.Entry<UUID, Long>>(list.entrySet());
+        for (int i = 1; i <= 5; i++) {
+            String prefix = "attacker_" + i + "_";
+            if (!params.startsWith(prefix)) continue;
+            int index = i - 1;
+            if (index >= entries.size()) return "";
+            Map.Entry<UUID, Long> entry = entries.get(index);
+            Player opponent = Bukkit.getPlayer(entry.getKey());
+            String field = params.substring(prefix.length());
+            if (field.equals("name")) return opponent == null ? "" : opponent.getName();
+            if (field.equals("hp")) return opponent == null ? "" : String.valueOf((int) Math.ceil(opponent.getHealth()));
+            if (field.equals("time")) return String.valueOf(Math.max(0, (int) Math.ceil((entry.getValue() - System.currentTimeMillis()) / 1000.0)));
+            return "";
+        }
+        return "";
+    }
+
+    private final class CombatExpansion extends PlaceholderExpansion {
+        @Override public String getIdentifier() { return "primeworldcombat"; }
+        @Override public String getAuthor() { return "PRIMEWORLD"; }
+        @Override public String getVersion() { return getDescription().getVersion(); }
+        @Override public boolean persist() { return true; }
+        @Override public String onRequest(OfflinePlayer player, String params) {
+            if (player == null || !player.isOnline()) return "";
+            return placeholder(player.getPlayer(), params.toLowerCase(Locale.ROOT));
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -139,7 +201,7 @@ public final class PrimeWorldCombat extends JavaPlugin implements Listener {
         if (colon >= 0) label = label.substring(colon + 1);
         if (allowedCommands.contains(label)) return;
         event.setCancelled(true);
-        player.sendMessage(color(getConfig().getString("messages.command-blocked", "&cCommand blocked during combat.")));
+        player.sendMessage(color(getConfig().getString("messages.command-blocked", "&cЦю команду не можна використовувати під час бою.")));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -148,7 +210,7 @@ public final class PrimeWorldCombat extends JavaPlugin implements Listener {
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null
                 && event.getClickedBlock().getType() == Material.ENDER_CHEST) {
             event.setCancelled(true);
-            event.getPlayer().sendMessage(color(getConfig().getString("messages.ender-chest-blocked", "&cEnder chest blocked.")));
+            event.getPlayer().sendMessage(color(getConfig().getString("messages.ender-chest-blocked", "&cЕндер-скриню не можна відкривати під час бою.")));
         }
     }
 
@@ -162,10 +224,9 @@ public final class PrimeWorldCombat extends JavaPlugin implements Listener {
 
     @EventHandler public void onQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
-        if (isInCombat(player) && getConfig().getBoolean("restrictions.punish-logout", true)) {
-            player.setHealth(0.0);
-        }
+        if (isInCombat(player) && getConfig().getBoolean("restrictions.punish-logout", true)) player.setHealth(0.0);
         clearCombat(player.getUniqueId());
+        for (LinkedHashMap<UUID, Long> list : opponents.values()) list.remove(player.getUniqueId());
     }
 
     @EventHandler public void onDeath(PlayerDeathEvent event) { clearCombat(event.getEntity().getUniqueId()); }
