@@ -1,0 +1,28 @@
+combat:
+  duration-seconds: 30
+  bossbar:
+    enabled: true
+    title: "&c⚔ PvP &7| &f%time%s"
+    color: RED
+    style: SOLID
+allowed-commands:
+  - msg
+  - tell
+  - w
+  - whisper
+  - m
+  - message
+  - r
+  - reply
+  - pm
+restrictions:
+  block-ender-chest: true
+  allow-ender-pearl: true
+  punish-logout: true
+  block-other-teleports: true
+messages:
+  tagged: "&cВи вступили в бій! Не виходьте з гри протягом %time% секунд."
+  expired: "&aВи вийшли з бою."
+  command-blocked: "&cЦю команду не можна використовувати під час бою."
+  ender-chest-blocked: "&cЕндер-скриню не можна відкривати під час бою."
+  reloaded: "&aPrimeWorldCombat: конфігурацію перезавантажено."
