@@ -1,0 +1,15 @@
+name: PrimeWorldCombat
+version: 1.0.0
+main: ua.primeworld.combat.PrimeWorldCombat
+api-version: 1.16
+author: PRIMEWORLD
+description: Combat tag system for PRIMEWORLD
+commands:
+  pwcombat:
+    description: PrimeWorldCombat administration
+    usage: /pwcombat reload
+    permission: primeworldcombat.admin
+permissions:
+  primeworldcombat.admin:
+    description: Allows reloading PrimeWorldCombat
+    default: op
