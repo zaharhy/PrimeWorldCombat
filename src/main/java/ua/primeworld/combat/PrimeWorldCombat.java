@@ -160,6 +160,10 @@ public final class PrimeWorldCombat extends JavaPlugin implements Listener {
 
     private String placeholder(Player player, String params) {
         if (params.equalsIgnoreCase("active")) return isInCombat(player) ? "1" : "0";
+        if (params.equalsIgnoreCase("time")) {
+            Long until = combatUntil.get(player.getUniqueId());
+            return until == null ? "0" : String.valueOf(Math.max(0, (int) Math.ceil((until - System.currentTimeMillis()) / 1000.0)));
+        }
         LinkedHashMap<UUID, Long> list = opponents.get(player.getUniqueId());
         if (params.equalsIgnoreCase("count")) return String.valueOf(list == null ? 0 : Math.min(MAX_ATTACKERS, list.size()));
         if (list == null) return "";
@@ -173,8 +177,9 @@ public final class PrimeWorldCombat extends JavaPlugin implements Listener {
             Player opponent = Bukkit.getPlayer(entry.getKey());
             String field = params.substring(prefix.length());
             if (field.equals("name")) return opponent == null ? "" : opponent.getName();
-            if (field.equals("hp")) return opponent == null ? "" : String.valueOf((int) Math.ceil(opponent.getHealth()));
+            if (field.equals("hp")) return opponent == null ? "" : String.valueOf(Math.max(0, (int) Math.ceil(opponent.getHealth())));
             if (field.equals("time")) return String.valueOf(Math.max(0, (int) Math.ceil((entry.getValue() - System.currentTimeMillis()) / 1000.0)));
+            if (field.equals("line")) return opponent == null ? "" : color("&d▌ &f" + opponent.getName() + " &d" + Math.max(0, (int) Math.ceil(opponent.getHealth())) + " HP");
             return "";
         }
         return "";
