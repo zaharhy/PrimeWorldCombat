@@ -29,6 +29,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 import java.util.*;
 
 public final class PrimeWorldCombat extends JavaPlugin implements Listener {
+    private static final int MAX_ATTACKERS = 8;
     private final Map<UUID, Long> combatUntil = new HashMap<UUID, Long>();
     private final Map<UUID, BossBar> bars = new HashMap<UUID, BossBar>();
     private final Map<UUID, LinkedHashMap<UUID, Long>> opponents = new HashMap<UUID, LinkedHashMap<UUID, Long>>();
@@ -160,10 +161,10 @@ public final class PrimeWorldCombat extends JavaPlugin implements Listener {
     private String placeholder(Player player, String params) {
         if (params.equalsIgnoreCase("active")) return isInCombat(player) ? "1" : "0";
         LinkedHashMap<UUID, Long> list = opponents.get(player.getUniqueId());
-        if (params.equalsIgnoreCase("count")) return String.valueOf(list == null ? 0 : Math.min(5, list.size()));
+        if (params.equalsIgnoreCase("count")) return String.valueOf(list == null ? 0 : Math.min(MAX_ATTACKERS, list.size()));
         if (list == null) return "";
         List<Map.Entry<UUID, Long>> entries = new ArrayList<Map.Entry<UUID, Long>>(list.entrySet());
-        for (int i = 1; i <= 5; i++) {
+        for (int i = 1; i <= MAX_ATTACKERS; i++) {
             String prefix = "attacker_" + i + "_";
             if (!params.startsWith(prefix)) continue;
             int index = i - 1;
